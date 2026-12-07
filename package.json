@@ -1,0 +1,11 @@
+{
+  "name": "veyra-agentic-strategy-game",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @veyra/web dev",
+    "build": "pnpm --filter @veyra/web build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

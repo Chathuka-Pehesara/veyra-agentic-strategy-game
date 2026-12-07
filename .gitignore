@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+out/
+data/
+*.db
+*.sqlite
+.env
+.env.local
+__pycache__/
+.venv/
+*.log
+*.tsbuildinfo
+next-env.d.ts
