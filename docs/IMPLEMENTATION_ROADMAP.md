@@ -45,9 +45,9 @@ flowchart LR
 - **Testing Requirements**: Unit tests for hex-to-world coordinate math; visual inspection of all 6 silhouettes and 3 elevation tiers.
 - **Acceptance Criteria**: Instanced hex board renders in ≤ 5 draw calls; all 6 units are visually distinguishable at top-down distance.
 - **Completion Checklist**:
-  - [ ] Instanced hex board with 3 elevation tiers
-  - [ ] All 6 procedural character models + basic animations
-  - [ ] Seeded board previewer working
+  - [x] Instanced hex board with 3 elevation tiers (`R=4` 61-hex & `R=5` 91-hex topologies)
+  - [x] All 6 procedural character models (`StylizedCharacter` + shared `characterAssets`) with `idle`, `move`, and `ability` animations
+  - [x] Seeded adaptive board generator (`STANDARD`, `TECTONIC`, `HIGHLAND`, `AETHER_STORM`) & BFS reachability validator working in HUD previewer
 
 ---
 
