@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSceneStore } from './useSceneStore';
 
-describe('useSceneStore (UI, Board Config & Animation state)', () => {
+describe('useSceneStore (UI, Board Config & Character Preview state)', () => {
   beforeEach(() => {
     useSceneStore.setState({
       selectedHexKey: null,
@@ -17,6 +17,8 @@ describe('useSceneStore (UI, Board Config & Animation state)', () => {
         playerCount: 2,
       },
       previewAnimation: 'idle',
+      viewMode: 'board',
+      previewCharacterId: 'SOVEREIGN',
     });
   });
 
@@ -33,16 +35,20 @@ describe('useSceneStore (UI, Board Config & Animation state)', () => {
     expect(useSceneStore.getState().selectedUnitId).toBeNull();
   });
 
-  it('updates board config, randomizes seed, and switches animation preview', () => {
+  it('updates board config, character preview selection, and victory animation', () => {
     const store = useSceneStore.getState();
     store.setBoardConfig({ radius: 5, biome: 'HIGHLAND', playerCount: 4 });
-    store.setPreviewAnimation('ability');
+    store.setViewMode('character_preview');
+    store.setPreviewCharacterId('WEAVER');
+    store.setPreviewAnimation('victory');
 
     const updated = useSceneStore.getState();
     expect(updated.boardConfig.radius).toBe(5);
     expect(updated.boardConfig.biome).toBe('HIGHLAND');
     expect(updated.boardConfig.playerCount).toBe(4);
-    expect(updated.previewAnimation).toBe('ability');
+    expect(updated.viewMode).toBe('character_preview');
+    expect(updated.previewCharacterId).toBe('WEAVER');
+    expect(updated.previewAnimation).toBe('victory');
 
     store.randomizeSeed();
     expect(useSceneStore.getState().boardConfig.seed).not.toBe('VEYRA-01');
