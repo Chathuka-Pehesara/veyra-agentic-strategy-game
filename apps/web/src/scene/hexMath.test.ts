@@ -1,26 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   axialToWorld,
-  generatePreviewBoard,
-  getPreviewPlaceholders,
+  getHexNeighbors,
+  getShowcaseUnits,
   hexDistance,
   hexKey,
 } from './hexMath';
 
-describe('hexMath (Phase 1 visual helpers)', () => {
-  it('generates 61 tiles for radius 4', () => {
-    const tiles = generatePreviewBoard(4);
-    expect(tiles).toHaveLength(61);
-  });
-
-  it('places Sanctum Spire at center (0, 0) on Tier 3', () => {
-    const tiles = generatePreviewBoard(4);
-    const center = tiles.find((t) => t.key === hexKey(0, 0));
-    expect(center).toBeDefined();
-    expect(center?.kind).toBe('SANCTUM_SPIRE');
-    expect(center?.tier).toBe(3);
-    expect(center?.x).toBe(0);
-    expect(center?.z).toBe(0);
+describe('hexMath (Phase 2 coordinate & showcase helpers)', () => {
+  it('returns 6 axial neighbors for any hex', () => {
+    const neighbors = getHexNeighbors(0, 0);
+    expect(neighbors).toHaveLength(6);
+    for (const n of neighbors) {
+      expect(hexDistance(0, 0, n.q, n.r)).toBe(1);
+    }
   });
 
   it('computes symmetric axial distance', () => {
@@ -35,14 +28,12 @@ describe('hexMath (Phase 1 visual helpers)', () => {
     expect(a.z).not.toBe(b.z);
   });
 
-  it('places all preview unit placeholders on valid board tiles', () => {
-    const tiles = generatePreviewBoard(4);
-    const tileKeys = new Set(tiles.map((t) => t.key));
-    const units = getPreviewPlaceholders();
-
-    expect(units.length).toBeGreaterThanOrEqual(4);
-    for (const unit of units) {
-      expect(tileKeys.has(hexKey(unit.q, unit.r))).toBe(true);
-    }
+  it('showcase roster includes all 6 character archetypes', () => {
+    const units = getShowcaseUnits();
+    const archetypes = new Set(units.map((u) => u.archetype));
+    expect(archetypes).toEqual(
+      new Set(['SOVEREIGN', 'BASTION', 'WEAVER', 'STRIDER', 'ARTILLERIST', 'WARDEN'])
+    );
+    expect(hexKey(units[0].q, units[0].r)).toBe('-3,1');
   });
 });

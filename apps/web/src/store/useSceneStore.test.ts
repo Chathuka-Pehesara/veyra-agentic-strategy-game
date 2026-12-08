@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSceneStore } from './useSceneStore';
 
-describe('useSceneStore (UI & Camera state)', () => {
+describe('useSceneStore (UI, Board Config & Animation state)', () => {
   beforeEach(() => {
     useSceneStore.setState({
       selectedHexKey: null,
@@ -10,6 +10,13 @@ describe('useSceneStore (UI & Camera state)', () => {
       hoveredUnitId: null,
       graphicsQuality: 'standard',
       cameraResetTick: 0,
+      boardConfig: {
+        seed: 'VEYRA-01',
+        radius: 4,
+        biome: 'STANDARD',
+        playerCount: 2,
+      },
+      previewAnimation: 'idle',
     });
   });
 
@@ -26,12 +33,18 @@ describe('useSceneStore (UI & Camera state)', () => {
     expect(useSceneStore.getState().selectedUnitId).toBeNull();
   });
 
-  it('toggles graphics quality and increments camera reset tick', () => {
+  it('updates board config, randomizes seed, and switches animation preview', () => {
     const store = useSceneStore.getState();
-    store.setGraphicsQuality('low');
-    store.triggerCameraReset();
+    store.setBoardConfig({ radius: 5, biome: 'HIGHLAND', playerCount: 4 });
+    store.setPreviewAnimation('ability');
 
-    expect(useSceneStore.getState().graphicsQuality).toBe('low');
-    expect(useSceneStore.getState().cameraResetTick).toBe(1);
+    const updated = useSceneStore.getState();
+    expect(updated.boardConfig.radius).toBe(5);
+    expect(updated.boardConfig.biome).toBe('HIGHLAND');
+    expect(updated.boardConfig.playerCount).toBe(4);
+    expect(updated.previewAnimation).toBe('ability');
+
+    store.randomizeSeed();
+    expect(useSceneStore.getState().boardConfig.seed).not.toBe('VEYRA-01');
   });
 });
