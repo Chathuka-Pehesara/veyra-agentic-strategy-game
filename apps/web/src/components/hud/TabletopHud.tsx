@@ -1,20 +1,40 @@
 'use client';
 
 import { useMemo } from 'react';
-import { generatePreviewBoard, getPreviewPlaceholders } from '@/scene/hexMath';
+import {
+  generateAdaptiveBoard,
+  validateBoard,
+  type BoardBiome,
+  type BoardRadius,
+  type PlayerCount,
+} from '@/scene/boardGenerator';
+import {
+  getShowcaseUnits,
+  type CharacterAnimationState,
+} from '@/scene/hexMath';
 import { useSceneStore } from '@/store/useSceneStore';
+
+const BIOMES: BoardBiome[] = ['STANDARD', 'TECTONIC', 'HIGHLAND', 'AETHER_STORM'];
+const ANIMATIONS: CharacterAnimationState[] = ['idle', 'move', 'ability'];
 
 export function TabletopHud() {
   const selectedHexKey = useSceneStore((s) => s.selectedHexKey);
   const hoveredHexKey = useSceneStore((s) => s.hoveredHexKey);
   const selectedUnitId = useSceneStore((s) => s.selectedUnitId);
   const graphicsQuality = useSceneStore((s) => s.graphicsQuality);
+  const boardConfig = useSceneStore((s) => s.boardConfig);
+  const previewAnimation = useSceneStore((s) => s.previewAnimation);
+
   const setGraphicsQuality = useSceneStore((s) => s.setGraphicsQuality);
   const triggerCameraReset = useSceneStore((s) => s.triggerCameraReset);
   const clearSelection = useSceneStore((s) => s.clearSelection);
+  const setBoardConfig = useSceneStore((s) => s.setBoardConfig);
+  const randomizeSeed = useSceneStore((s) => s.randomizeSeed);
+  const setPreviewAnimation = useSceneStore((s) => s.setPreviewAnimation);
 
-  const tiles = useMemo(() => generatePreviewBoard(4), []);
-  const units = useMemo(() => getPreviewPlaceholders(), []);
+  const tiles = useMemo(() => generateAdaptiveBoard(boardConfig), [boardConfig]);
+  const validation = useMemo(() => validateBoard(tiles, boardConfig), [tiles, boardConfig]);
+  const units = useMemo(() => getShowcaseUnits(), []);
 
   const activeHex = useMemo(
     () => tiles.find((t) => t.key === (selectedHexKey ?? hoveredHexKey)) ?? null,
@@ -29,7 +49,7 @@ export function TabletopHud() {
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 text-slate-100 select-none">
       {/* Top Bar */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="pointer-events-auto rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-2.5 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
@@ -37,16 +57,16 @@ export function TabletopHud() {
               Veyra
             </h1>
             <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-300">
-              Phase 1 · 3D Tabletop
+              Phase 2 · Board &amp; Characters
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            61-Hex Instanced Archipelago · Procedural Geometry
+            {validation.totalTiles}-Hex Adaptive Board · 6 Procedural Archetypes
           </p>
         </div>
 
         {/* Controls */}
-        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/80 p-1.5 backdrop-blur-md">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/80 p-1.5 backdrop-blur-md">
           <button
             type="button"
             onClick={() => setGraphicsQuality(graphicsQuality === 'standard' ? 'low' : 'standard')}
@@ -74,8 +94,8 @@ export function TabletopHud() {
       </div>
 
       {/* Bottom Bar */}
-      <div className="flex items-end justify-between gap-4">
-        {/* Selection Inspector */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        {/* Left: Selection Inspector */}
         <div className="pointer-events-auto min-w-[260px] rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 backdrop-blur-md">
           <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             {selectedHexKey ? 'Selected Tile' : hoveredHexKey ? 'Hovered Tile' : 'Inspector'}
@@ -99,14 +119,14 @@ export function TabletopHud() {
             </div>
           ) : (
             <p className="mt-1 text-xs text-slate-400">
-              Click or hover any hex tile or unit placeholder.
+              Click or hover any hex tile or character.
             </p>
           )}
 
           {selectedUnit && (
             <div className="mt-2.5 border-t border-slate-800 pt-2 text-xs">
               <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                Selected Placeholder
+                Selected Character
               </div>
               <div className="mt-1 flex justify-between">
                 <span className="font-medium text-slate-100">{selectedUnit.label}</span>
@@ -118,9 +138,91 @@ export function TabletopHud() {
           )}
         </div>
 
-        {/* Camera Hints */}
-        <div className="hidden rounded-xl border border-slate-800/80 bg-slate-950/70 px-3.5 py-2 text-[11px] text-slate-400 backdrop-blur-md sm:block">
-          Left-Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · Click: Select
+        {/* Right: Adaptive Board & Character Animation Lab */}
+        <div className="pointer-events-auto flex flex-col gap-2.5 rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 text-xs backdrop-blur-md">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+              Board Generator
+            </span>
+            <span
+              className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                validation.valid
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-rose-500/20 text-rose-300'
+              }`}
+            >
+              {validation.valid ? 'VALID · REACHABLE' : 'INVALID'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] text-slate-300">{boardConfig.seed}</span>
+            <button
+              type="button"
+              onClick={randomizeSeed}
+              className="rounded bg-slate-800 px-2 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-slate-700"
+            >
+              New Seed
+            </button>
+
+            <select
+              aria-label="Board Radius"
+              value={boardConfig.radius}
+              onChange={(e) => setBoardConfig({ radius: Number(e.target.value) as BoardRadius })}
+              className="rounded bg-slate-900 px-2 py-1 text-[11px] text-slate-200 border border-slate-700"
+            >
+              <option value={4}>R=4 (61 Hexes)</option>
+              <option value={5}>R=5 (91 Hexes)</option>
+            </select>
+
+            <select
+              aria-label="Board Biome"
+              value={boardConfig.biome}
+              onChange={(e) => setBoardConfig({ biome: e.target.value as BoardBiome })}
+              className="rounded bg-slate-900 px-2 py-1 text-[11px] text-slate-200 border border-slate-700"
+            >
+              {BIOMES.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Player Count"
+              value={boardConfig.playerCount}
+              onChange={(e) =>
+                setBoardConfig({ playerCount: Number(e.target.value) as PlayerCount })
+              }
+              className="rounded bg-slate-900 px-2 py-1 text-[11px] text-slate-200 border border-slate-700"
+            >
+              <option value={2}>2 Players</option>
+              <option value={3}>3 Players</option>
+              <option value={4}>4 Players</option>
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-slate-800 pt-2">
+            <span className="text-[11px] text-slate-400">
+              Anim ({selectedUnit ? selectedUnit.archetype : 'All'}):
+            </span>
+            <div className="flex gap-1">
+              {ANIMATIONS.map((anim) => (
+                <button
+                  key={anim}
+                  type="button"
+                  onClick={() => setPreviewAnimation(anim)}
+                  className={`rounded px-2.5 py-1 text-[11px] font-medium uppercase transition ${
+                    previewAnimation === anim
+                      ? 'bg-sky-500/30 text-sky-200'
+                      : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {anim}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { BoardConfig } from '@/scene/boardGenerator';
+import type { CharacterAnimationState } from '@/scene/hexMath';
 
 export type GraphicsQuality = 'low' | 'standard';
 
@@ -9,6 +11,8 @@ interface SceneState {
   hoveredUnitId: string | null;
   graphicsQuality: GraphicsQuality;
   cameraResetTick: number;
+  boardConfig: BoardConfig;
+  previewAnimation: CharacterAnimationState;
 
   selectHex: (key: string | null) => void;
   setHoveredHex: (key: string | null) => void;
@@ -17,6 +21,9 @@ interface SceneState {
   setGraphicsQuality: (quality: GraphicsQuality) => void;
   triggerCameraReset: () => void;
   clearSelection: () => void;
+  setBoardConfig: (partial: Partial<BoardConfig>) => void;
+  randomizeSeed: () => void;
+  setPreviewAnimation: (anim: CharacterAnimationState) => void;
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
@@ -26,6 +33,13 @@ export const useSceneStore = create<SceneState>((set) => ({
   hoveredUnitId: null,
   graphicsQuality: 'standard',
   cameraResetTick: 0,
+  boardConfig: {
+    seed: 'VEYRA-01',
+    radius: 4,
+    biome: 'STANDARD',
+    playerCount: 2,
+  },
+  previewAnimation: 'idle',
 
   selectHex: (key) => set({ selectedHexKey: key }),
   setHoveredHex: (key) => set({ hoveredHexKey: key }),
@@ -34,4 +48,18 @@ export const useSceneStore = create<SceneState>((set) => ({
   setGraphicsQuality: (quality) => set({ graphicsQuality: quality }),
   triggerCameraReset: () => set((s) => ({ cameraResetTick: s.cameraResetTick + 1 })),
   clearSelection: () => set({ selectedHexKey: null, selectedUnitId: null }),
+  setBoardConfig: (partial) =>
+    set((s) => ({
+      boardConfig: { ...s.boardConfig, ...partial },
+      selectedHexKey: null,
+    })),
+  randomizeSeed: () =>
+    set((s) => ({
+      boardConfig: {
+        ...s.boardConfig,
+        seed: `VEYRA-${Math.floor(1000 + Math.random() * 9000)}`,
+      },
+      selectedHexKey: null,
+    })),
+  setPreviewAnimation: (previewAnimation) => set({ previewAnimation }),
 }));

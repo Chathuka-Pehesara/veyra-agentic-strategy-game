@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { generatePreviewBoard, getPreviewPlaceholders } from '@/scene/hexMath';
+import type { ComponentRef } from 'react';
+import { generateAdaptiveBoard } from '@/scene/boardGenerator';
+import { getShowcaseUnits } from '@/scene/hexMath';
 import { useSceneStore } from '@/store/useSceneStore';
 import { TabletopEnvironment } from './TabletopEnvironment';
 import { HexBoardMesh } from './HexBoardMesh';
 import { UnitPlaceholders } from './UnitPlaceholders';
 
-const DEFAULT_CAMERA_POS: [number, number, number] = [0, 11.5, 9.2];
+const DEFAULT_CAMERA_POS: [number, number, number] = [0, 12.2, 9.8];
 
 function CameraController() {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
@@ -31,7 +33,7 @@ function CameraController() {
       minPolarAngle={0.25}
       maxPolarAngle={Math.PI / 2.5}
       minDistance={6.5}
-      maxDistance={20}
+      maxDistance={23}
       panSpeed={0.8}
     />
   );
@@ -39,10 +41,11 @@ function CameraController() {
 
 export function TabletopCanvas() {
   const graphicsQuality = useSceneStore((s) => s.graphicsQuality);
+  const boardConfig = useSceneStore((s) => s.boardConfig);
   const clearSelection = useSceneStore((s) => s.clearSelection);
 
-  const tiles = useMemo(() => generatePreviewBoard(4), []);
-  const units = useMemo(() => getPreviewPlaceholders(), []);
+  const tiles = useMemo(() => generateAdaptiveBoard(boardConfig), [boardConfig]);
+  const units = useMemo(() => getShowcaseUnits(), []);
 
   return (
     <div className="h-screen w-screen bg-[#05070c]">
@@ -54,7 +57,7 @@ export function TabletopCanvas() {
         gl={{ antialias: graphicsQuality === 'standard', powerPreference: 'default' }}
       >
         <color attach="background" args={['#05070c']} />
-        <fog attach="fog" args={['#05070c', 18, 36]} />
+        <fog attach="fog" args={['#05070c', 20, 40]} />
 
         {/* Lightweight 2-light tabletop rig */}
         <hemisphereLight args={['#bae6fd', '#0f172a', 0.85]} />
@@ -66,13 +69,15 @@ export function TabletopCanvas() {
           shadow-mapSize-height={1024}
           shadow-camera-near={1}
           shadow-camera-far={35}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+          shadow-camera-left={-11}
+          shadow-camera-right={11}
+          shadow-camera-top={11}
+          shadow-camera-bottom={-11}
         />
 
-        <TabletopEnvironment quality={graphicsQuality} />
+        <group scale={boardConfig.radius === 5 ? 1.15 : 1}>
+          <TabletopEnvironment quality={graphicsQuality} />
+        </group>
         <HexBoardMesh tiles={tiles} quality={graphicsQuality} />
         <UnitPlaceholders units={units} tiles={tiles} quality={graphicsQuality} />
 
