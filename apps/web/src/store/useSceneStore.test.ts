@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSceneStore } from './useSceneStore';
 
-describe('useSceneStore (UI, Board Config & Character Preview state)', () => {
+describe('useSceneStore (UI, Graph Board Config & Character Preview state)', () => {
   beforeEach(() => {
     useSceneStore.setState({
       selectedHexKey: null,
@@ -12,7 +12,7 @@ describe('useSceneStore (UI, Board Config & Character Preview state)', () => {
       cameraResetTick: 0,
       boardConfig: {
         seed: 'VEYRA-01',
-        radius: 4,
+        topology: 'BRANCHING_ROUTES',
         biome: 'STANDARD',
         playerCount: 2,
       },
@@ -22,28 +22,28 @@ describe('useSceneStore (UI, Board Config & Character Preview state)', () => {
     });
   });
 
-  it('tracks hex and unit selection independently and clears both', () => {
+  it('tracks space and unit selection independently and clears both', () => {
     const store = useSceneStore.getState();
-    store.selectHex('0,0');
-    store.selectUnit('az_sovereign');
+    store.selectHex('hub_0');
+    store.selectUnit('unit_sovereign');
 
-    expect(useSceneStore.getState().selectedHexKey).toBe('0,0');
-    expect(useSceneStore.getState().selectedUnitId).toBe('az_sovereign');
+    expect(useSceneStore.getState().selectedHexKey).toBe('hub_0');
+    expect(useSceneStore.getState().selectedUnitId).toBe('unit_sovereign');
 
     useSceneStore.getState().clearSelection();
     expect(useSceneStore.getState().selectedHexKey).toBeNull();
     expect(useSceneStore.getState().selectedUnitId).toBeNull();
   });
 
-  it('updates board config, character preview selection, and victory animation', () => {
+  it('updates board topology, character preview selection, and victory animation', () => {
     const store = useSceneStore.getState();
-    store.setBoardConfig({ radius: 5, biome: 'HIGHLAND', playerCount: 4 });
+    store.setBoardConfig({ topology: 'CONNECTED_ISLANDS', biome: 'HIGHLAND', playerCount: 4 });
     store.setViewMode('character_preview');
     store.setPreviewCharacterId('WEAVER');
     store.setPreviewAnimation('victory');
 
     const updated = useSceneStore.getState();
-    expect(updated.boardConfig.radius).toBe(5);
+    expect(updated.boardConfig.topology).toBe('CONNECTED_ISLANDS');
     expect(updated.boardConfig.biome).toBe('HIGHLAND');
     expect(updated.boardConfig.playerCount).toBe(4);
     expect(updated.viewMode).toBe('character_preview');
