@@ -1,18 +1,36 @@
 'use client';
 
 import { useMemo } from 'react';
+import type { CharacterId } from '@/characters/CharacterAppearance';
+import { CharacterController } from '@/characters/CharacterController';
 import {
   hexKey,
+  type PlaceholderArchetype,
   type VisualHexTile,
   type VisualUnitPlaceholder,
 } from '@/scene/hexMath';
 import { useSceneStore, type GraphicsQuality } from '@/store/useSceneStore';
-import { StylizedCharacter } from './StylizedCharacter';
 
 interface UnitPlaceholdersProps {
   units: VisualUnitPlaceholder[];
   tiles: VisualHexTile[];
   quality: GraphicsQuality;
+}
+
+function mapArchetypeToCharacterId(archetype: PlaceholderArchetype): CharacterId {
+  switch (archetype) {
+    case 'SOVEREIGN':
+      return 'SOVEREIGN';
+    case 'BASTION':
+      return 'BASTION';
+    case 'WEAVER':
+      return 'WEAVER';
+    case 'STRIDER':
+    case 'ARTILLERIST':
+    case 'WARDEN':
+    default:
+      return 'STRIDER';
+  }
 }
 
 export function UnitPlaceholders({ units, tiles, quality }: UnitPlaceholdersProps) {
@@ -39,18 +57,17 @@ export function UnitPlaceholders({ units, tiles, quality }: UnitPlaceholdersProp
           selectedUnitId === null || isSelected ? previewAnimation : 'idle';
 
         return (
-          <StylizedCharacter
+          <CharacterController
             key={unit.id}
-            id={unit.id}
-            archetype={unit.archetype}
-            team={unit.team}
+            characterId={mapArchetypeToCharacterId(unit.archetype)}
             targetX={tile.x}
             targetY={tile.height - 0.14}
             targetZ={tile.z}
+            animation={animState}
             isSelected={isSelected}
             isHovered={hoveredUnitId === unit.id}
-            animationState={animState}
             castShadow={quality === 'standard'}
+            facingY={unit.team === 'AZURE' ? Math.PI * 0.35 : -Math.PI * 0.65}
             onSelect={() => {
               selectUnit(unit.id);
               selectHex(tile.key);

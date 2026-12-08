@@ -1,8 +1,9 @@
 import { create } from 'zustand';
+import type { CharacterAnimationName, CharacterId } from '@/characters/CharacterAppearance';
 import type { BoardConfig } from '@/scene/boardGenerator';
-import type { CharacterAnimationState } from '@/scene/hexMath';
 
 export type GraphicsQuality = 'low' | 'standard';
+export type SceneViewMode = 'board' | 'character_preview';
 
 interface SceneState {
   selectedHexKey: string | null;
@@ -12,7 +13,9 @@ interface SceneState {
   graphicsQuality: GraphicsQuality;
   cameraResetTick: number;
   boardConfig: BoardConfig;
-  previewAnimation: CharacterAnimationState;
+  previewAnimation: CharacterAnimationName;
+  viewMode: SceneViewMode;
+  previewCharacterId: CharacterId;
 
   selectHex: (key: string | null) => void;
   setHoveredHex: (key: string | null) => void;
@@ -23,7 +26,9 @@ interface SceneState {
   clearSelection: () => void;
   setBoardConfig: (partial: Partial<BoardConfig>) => void;
   randomizeSeed: () => void;
-  setPreviewAnimation: (anim: CharacterAnimationState) => void;
+  setPreviewAnimation: (anim: CharacterAnimationName) => void;
+  setViewMode: (mode: SceneViewMode) => void;
+  setPreviewCharacterId: (id: CharacterId) => void;
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
@@ -40,6 +45,8 @@ export const useSceneStore = create<SceneState>((set) => ({
     playerCount: 2,
   },
   previewAnimation: 'idle',
+  viewMode: 'board',
+  previewCharacterId: 'SOVEREIGN',
 
   selectHex: (key) => set({ selectedHexKey: key }),
   setHoveredHex: (key) => set({ hoveredHexKey: key }),
@@ -62,4 +69,6 @@ export const useSceneStore = create<SceneState>((set) => ({
       selectedHexKey: null,
     })),
   setPreviewAnimation: (previewAnimation) => set({ previewAnimation }),
+  setViewMode: (viewMode) => set({ viewMode }),
+  setPreviewCharacterId: (previewCharacterId) => set({ previewCharacterId }),
 }));
