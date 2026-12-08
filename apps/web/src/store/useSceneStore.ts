@@ -1,6 +1,6 @@
 import { create } from 'zustand';
+import type { BoardConfiguration } from '@/board/BoardTypes';
 import type { CharacterAnimationName, CharacterId } from '@/characters/CharacterAppearance';
-import type { BoardConfig } from '@/scene/boardGenerator';
 
 export type GraphicsQuality = 'low' | 'standard';
 export type SceneViewMode = 'board' | 'character_preview';
@@ -12,7 +12,7 @@ interface SceneState {
   hoveredUnitId: string | null;
   graphicsQuality: GraphicsQuality;
   cameraResetTick: number;
-  boardConfig: BoardConfig;
+  boardConfig: BoardConfiguration;
   previewAnimation: CharacterAnimationName;
   viewMode: SceneViewMode;
   previewCharacterId: CharacterId;
@@ -24,7 +24,7 @@ interface SceneState {
   setGraphicsQuality: (quality: GraphicsQuality) => void;
   triggerCameraReset: () => void;
   clearSelection: () => void;
-  setBoardConfig: (partial: Partial<BoardConfig>) => void;
+  setBoardConfig: (partial: Partial<BoardConfiguration>) => void;
   randomizeSeed: () => void;
   setPreviewAnimation: (anim: CharacterAnimationName) => void;
   setViewMode: (mode: SceneViewMode) => void;
@@ -40,7 +40,7 @@ export const useSceneStore = create<SceneState>((set) => ({
   cameraResetTick: 0,
   boardConfig: {
     seed: 'VEYRA-01',
-    radius: 4,
+    topology: 'BRANCHING_ROUTES',
     biome: 'STANDARD',
     playerCount: 2,
   },
@@ -59,6 +59,7 @@ export const useSceneStore = create<SceneState>((set) => ({
     set((s) => ({
       boardConfig: { ...s.boardConfig, ...partial },
       selectedHexKey: null,
+      selectedUnitId: null,
     })),
   randomizeSeed: () =>
     set((s) => ({
@@ -67,6 +68,7 @@ export const useSceneStore = create<SceneState>((set) => ({
         seed: `VEYRA-${Math.floor(1000 + Math.random() * 9000)}`,
       },
       selectedHexKey: null,
+      selectedUnitId: null,
     })),
   setPreviewAnimation: (previewAnimation) => set({ previewAnimation }),
   setViewMode: (viewMode) => set({ viewMode }),

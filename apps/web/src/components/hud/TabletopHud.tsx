@@ -1,20 +1,22 @@
 'use client';
 
 import { useMemo } from 'react';
+import { BoardGenerator } from '@/board/BoardGenerator';
+import type { BoardBiome, BoardTopology } from '@/board/BoardTypes';
+import { BoardValidator } from '@/board/BoardValidator';
 import {
   CHARACTER_APPEARANCES,
   CHARACTER_IDS,
   type CharacterAnimationName,
 } from '@/characters/CharacterAppearance';
-import {
-  generateAdaptiveBoard,
-  validateBoard,
-  type BoardBiome,
-  type BoardRadius,
-  type PlayerCount,
-} from '@/scene/boardGenerator';
-import { getShowcaseUnits } from '@/scene/hexMath';
 import { useSceneStore } from '@/store/useSceneStore';
+
+const TOPOLOGIES: Array<{ id: BoardTopology; label: string }> = [
+  { id: 'BRANCHING_ROUTES', label: 'Branching Routes' },
+  { id: 'CIRCULAR_ROUTES', label: 'Circular Routes' },
+  { id: 'CONNECTED_ISLANDS', label: 'Connected Islands' },
+  { id: 'MODULAR_PLATFORMS', label: 'Modular Platforms' },
+];
 
 const BIOMES: BoardBiome[] = ['STANDARD', 'TECTONIC', 'HIGHLAND', 'AETHER_STORM'];
 const ANIMATIONS: CharacterAnimationName[] = ['idle', 'walk', 'ability', 'victory'];
@@ -38,18 +40,17 @@ export function TabletopHud() {
   const setViewMode = useSceneStore((s) => s.setViewMode);
   const setPreviewCharacterId = useSceneStore((s) => s.setPreviewCharacterId);
 
-  const tiles = useMemo(() => generateAdaptiveBoard(boardConfig), [boardConfig]);
-  const validation = useMemo(() => validateBoard(tiles, boardConfig), [tiles, boardConfig]);
-  const units = useMemo(() => getShowcaseUnits(), []);
+  const graph = useMemo(() => BoardGenerator.generate(boardConfig), [boardConfig]);
+  const validation = useMemo(() => BoardValidator.validate(graph), [graph]);
 
-  const activeHex = useMemo(
-    () => tiles.find((t) => t.key === (selectedHexKey ?? hoveredHexKey)) ?? null,
-    [tiles, selectedHexKey, hoveredHexKey]
+  const activeNode = useMemo(
+    () => graph.nodes.find((n) => n.id === (selectedHexKey ?? hoveredHexKey)) ?? null,
+    [graph.nodes, selectedHexKey, hoveredHexKey]
   );
 
-  const selectedUnit = useMemo(
-    () => units.find((u) => u.id === selectedUnitId) ?? null,
-    [units, selectedUnitId]
+  const activeNeighbors = useMemo(
+    () => (activeNode ? BoardValidator.getNeighbors(graph, activeNode.id) : []),
+    [graph, activeNode]
   );
 
   const activeCharSpec = CHARACTER_APPEARANCES[previewCharacterId];
@@ -67,13 +68,13 @@ export function TabletopHud() {
             <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-300">
               {viewMode === 'character_preview'
                 ? 'Character Selection Preview'
-                : 'Procedural Tabletop'}
+                : 'Adaptive Graph Board'}
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
             {viewMode === 'character_preview'
               ? `${activeCharSpec.name} · ${activeCharSpec.title}`
-              : `${validation.totalTiles}-Hex Adaptive Board · 4 Stylized Fantasy Characters`}
+              : `${validation.nodeCount} Nodes · ${validation.connectionCount} Connections · Avg Degree ${validation.averageDegree.toFixed(2)}`}
           </p>
         </div>
 
@@ -121,7 +122,6 @@ export function TabletopHud() {
       {/* Bottom Bar */}
       {viewMode === 'character_preview' ? (
         <div className="flex flex-wrap items-end justify-between gap-4">
-          {/* Character Roster Selector */}
           <div className="pointer-events-auto flex flex-wrap gap-2 rounded-xl border border-slate-700/70 bg-slate-950/85 p-3 backdrop-blur-md">
             {CHARACTER_IDS.map((cid) => {
               const spec = CHARACTER_APPEARANCES[cid];
@@ -150,7 +150,6 @@ export function TabletopHud() {
             })}
           </div>
 
-          {/* Selected Character Details & 4-Animation Controls */}
           <div className="pointer-events-auto max-w-sm rounded-xl border border-slate-700/70 bg-slate-950/85 px-4 py-3 text-xs backdrop-blur-md">
             <div className="flex items-center justify-between gap-3">
               <span className="font-semibold text-slate-100">{activeCharSpec.title}</span>
@@ -183,54 +182,42 @@ export function TabletopHud() {
         </div>
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-4">
-          {/* Left: Selection Inspector */}
-          <div className="pointer-events-auto min-w-[260px] rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 backdrop-blur-md">
+          {/* Left: Graph Node Inspector */}
+          <div className="pointer-events-auto min-w-[270px] rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 backdrop-blur-md">
             <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-              {selectedHexKey ? 'Selected Tile' : hoveredHexKey ? 'Hovered Tile' : 'Inspector'}
+              {selectedHexKey ? 'Selected Space' : hoveredHexKey ? 'Hovered Space' : 'Space Inspector'}
             </div>
-            {activeHex ? (
+            {activeNode ? (
               <div className="mt-1.5 space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Axial Coords</span>
-                  <span className="font-mono text-sky-300">
-                    ({activeHex.q}, {activeHex.r})
-                  </span>
+                  <span className="text-slate-400">Space</span>
+                  <span className="font-medium text-sky-300">{activeNode.label}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Tile Type</span>
-                  <span className="font-medium text-slate-100">{activeHex.kind}</span>
+                  <span className="text-slate-400">Type</span>
+                  <span className="font-medium text-slate-100">{activeNode.spaceType}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Elevation Tier</span>
-                  <span className="font-medium text-amber-300">Tier {activeHex.tier}</span>
+                  <span className="text-slate-400">Elevation</span>
+                  <span className="font-medium text-amber-300">Tier {activeNode.elevation}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Connected Routes</span>
+                  <span className="font-mono text-emerald-300">{activeNeighbors.length}</span>
                 </div>
               </div>
             ) : (
               <p className="mt-1 text-xs text-slate-400">
-                Click or hover any hex tile or character.
+                Click or hover any space to highlight its connected routes.
               </p>
-            )}
-
-            {selectedUnit && (
-              <div className="mt-2.5 border-t border-slate-800 pt-2 text-xs">
-                <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                  Selected Character
-                </div>
-                <div className="mt-1 flex justify-between">
-                  <span className="font-medium text-slate-100">{selectedUnit.label}</span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-sky-300">
-                    {selectedUnit.archetype}
-                  </span>
-                </div>
-              </div>
             )}
           </div>
 
-          {/* Right: Adaptive Board & Character Animation Lab */}
+          {/* Right: Graph Board Generator & Animation Controls */}
           <div className="pointer-events-auto flex flex-col gap-2.5 rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 text-xs backdrop-blur-md">
             <div className="flex items-center justify-between gap-4">
               <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                Board Generator
+                Graph Board Generator
               </span>
               <span
                 className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
@@ -239,7 +226,7 @@ export function TabletopHud() {
                     : 'bg-rose-500/20 text-rose-300'
                 }`}
               >
-                {validation.valid ? 'VALID · REACHABLE' : 'INVALID'}
+                {validation.valid ? 'VALID · CONNECTED' : 'INVALID'}
               </span>
             </div>
 
@@ -254,13 +241,18 @@ export function TabletopHud() {
               </button>
 
               <select
-                aria-label="Board Radius"
-                value={boardConfig.radius}
-                onChange={(e) => setBoardConfig({ radius: Number(e.target.value) as BoardRadius })}
+                aria-label="Board Topology"
+                value={boardConfig.topology}
+                onChange={(e) =>
+                  setBoardConfig({ topology: e.target.value as BoardTopology })
+                }
                 className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
               >
-                <option value={4}>R=4 (61 Hexes)</option>
-                <option value={5}>R=5 (91 Hexes)</option>
+                {TOPOLOGIES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
               </select>
 
               <select
@@ -280,7 +272,7 @@ export function TabletopHud() {
                 aria-label="Player Count"
                 value={boardConfig.playerCount}
                 onChange={(e) =>
-                  setBoardConfig({ playerCount: Number(e.target.value) as PlayerCount })
+                  setBoardConfig({ playerCount: Number(e.target.value) as 2 | 3 | 4 })
                 }
                 className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200"
               >
@@ -292,7 +284,7 @@ export function TabletopHud() {
 
             <div className="flex items-center justify-between border-t border-slate-800 pt-2">
               <span className="text-[11px] text-slate-400">
-                Anim ({selectedUnit ? selectedUnit.archetype : 'All'}):
+                Anim ({selectedUnitId ? 'Selected' : 'All'}):
               </span>
               <div className="flex gap-1">
                 {ANIMATIONS.map((anim) => (
