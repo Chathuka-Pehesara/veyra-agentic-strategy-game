@@ -1,5 +1,5 @@
 /**
- * Purely presentational hex-grid geometry & Phase 1 preview data.
+ * Purely presentational hex-grid geometry & coordinate helpers.
  * Authoritative game rules will live in `packages/engine` (Phase 3).
  */
 
@@ -25,6 +25,8 @@ export type PlaceholderArchetype =
   | 'ARTILLERIST'
   | 'WARDEN';
 
+export type CharacterAnimationState = 'idle' | 'move' | 'ability';
+
 export interface VisualUnitPlaceholder {
   id: string;
   label: string;
@@ -37,14 +39,27 @@ export interface VisualUnitPlaceholder {
 export const HEX_RADIUS = 0.88;
 export const SQRT3 = Math.sqrt(3);
 
-const TIER_HEIGHTS: Record<ElevationTier, number> = {
+export const TIER_HEIGHTS: Record<ElevationTier, number> = {
   1: 0.28,
   2: 0.62,
   3: 1.02,
 };
 
+export const AXIAL_DIRECTIONS: ReadonlyArray<{ q: number; r: number }> = [
+  { q: 1, r: 0 },
+  { q: 1, r: -1 },
+  { q: 0, r: -1 },
+  { q: -1, r: 0 },
+  { q: -1, r: 1 },
+  { q: 0, r: 1 },
+];
+
 export function hexKey(q: number, r: number): string {
   return `${q},${r}`;
+}
+
+export function getHexNeighbors(q: number, r: number): Array<{ q: number; r: number }> {
+  return AXIAL_DIRECTIONS.map((d) => ({ q: q + d.q, r: r + d.r }));
 }
 
 /**
@@ -61,59 +76,9 @@ export function hexDistance(aq: number, ar: number, bq: number, br: number): num
 }
 
 /**
- * Generates a symmetric preview board (radius 4 = 61 tiles) for Phase 1 rendering.
+ * Showcase roster displaying all 6 distinct character archetypes.
  */
-export function generatePreviewBoard(boardRadius = 4): VisualHexTile[] {
-  const tiles: VisualHexTile[] = [];
-
-  for (let q = -boardRadius; q <= boardRadius; q++) {
-    const rMin = Math.max(-boardRadius, -q - boardRadius);
-    const rMax = Math.min(boardRadius, -q + boardRadius);
-
-    for (let r = rMin; r <= rMax; r++) {
-      const dist = hexDistance(q, r, 0, 0);
-      const { x, z } = axialToWorld(q, r);
-
-      let kind: VisualTileKind = 'BASALT';
-      let tier: ElevationTier = 1;
-
-      if (dist === 0) {
-        kind = 'SANCTUM_SPIRE';
-        tier = 3;
-      } else if (
-        (q === 2 && r === -2) ||
-        (q === -2 && r === 2) ||
-        (q === 0 && Math.abs(r) === 3)
-      ) {
-        kind = 'AETHER_VEIN';
-        tier = 2;
-      } else if ((q === 2 && r === 0) || (q === -2 && r === 0)) {
-        kind = 'FORGE_PAD';
-        tier = 2;
-      } else if (dist === 2 && (q + r) % 2 === 0) {
-        kind = 'FISSURE';
-        tier = 1;
-      } else if (dist <= 2) {
-        tier = 2;
-      }
-
-      tiles.push({
-        key: hexKey(q, r),
-        q,
-        r,
-        x,
-        z,
-        tier,
-        height: TIER_HEIGHTS[tier],
-        kind,
-      });
-    }
-  }
-
-  return tiles;
-}
-
-export function getPreviewPlaceholders(): VisualUnitPlaceholder[] {
+export function getShowcaseUnits(): VisualUnitPlaceholder[] {
   return [
     { id: 'az_sovereign', label: 'Azure Sovereign', archetype: 'SOVEREIGN', team: 'AZURE', q: -3, r: 1 },
     { id: 'az_bastion', label: 'Azure Bastion', archetype: 'BASTION', team: 'AZURE', q: -2, r: 1 },
@@ -121,5 +86,6 @@ export function getPreviewPlaceholders(): VisualUnitPlaceholder[] {
     { id: 'cr_sovereign', label: 'Crimson Sovereign', archetype: 'SOVEREIGN', team: 'CRIMSON', q: 3, r: -1 },
     { id: 'cr_strider', label: 'Crimson Strider', archetype: 'STRIDER', team: 'CRIMSON', q: 2, r: -2 },
     { id: 'cr_artillerist', label: 'Crimson Artillerist', archetype: 'ARTILLERIST', team: 'CRIMSON', q: 2, r: -1 },
+    { id: 'az_warden', label: 'Azure Warden', archetype: 'WARDEN', team: 'AZURE', q: -1, r: 2 },
   ];
 }
