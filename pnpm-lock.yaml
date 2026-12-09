@@ -16,6 +16,9 @@ importers:
       '@react-three/fiber':
         specifier: ^9.0.0
         version: 9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.174.0)
+      '@veyra/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       next:
         specifier: ^15.2.0
         version: 15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -50,6 +53,15 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)
+
+  packages/engine:
+    devDependencies:
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
