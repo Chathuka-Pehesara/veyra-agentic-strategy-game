@@ -62,9 +62,9 @@ flowchart LR
 - **Testing Requirements**: Comprehensive **Vitest** suite covering every ability, knockback into Void, Overclock stagger, Void Erosion collapse, and both win conditions; deterministic replay hash test.
 - **Acceptance Criteria**: 100% Vitest pass; zero illegal moves possible; identical seed + action log yields identical `stateHash`.
 - **Completion Checklist**:
-  - [ ] `packages/engine` implemented with zero UI/network deps
-  - [ ] Full Vitest unit & scenario test suite passing
-  - [ ] Local hotseat playable end-to-end
+  - [x] `packages/engine` implemented with zero UI/network deps (`createMatch`, `validateAction`, `applyAction`, `simulateAction`, `getLegalActions`, `computeStateHash`)
+  - [x] Full Vitest unit & scenario test suite passing
+  - [x] Local hotseat playable end-to-end connected to 3D `BoardRenderer` & `CharacterController` animations
 
 ---
 
