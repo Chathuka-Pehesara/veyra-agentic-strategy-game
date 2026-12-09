@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { NodeStability } from '@veyra/engine';
 import type {
   BoardConnectionType,
   BoardGraph,
@@ -15,6 +16,9 @@ import { useSceneStore, type GraphicsQuality } from '@/store/useSceneStore';
 interface BoardRendererProps {
   graph: BoardGraph;
   quality: GraphicsQuality;
+  legalTargetIds?: Set<string>;
+  nodeStates?: Map<string, { stability: NodeStability; hasAetherCore?: boolean }>;
+  onNodeClick?: (nodeId: string) => void;
 }
 
 const SPACE_COLORS: Record<BoardSpaceType, string> = {
@@ -39,7 +43,13 @@ const NODE_RADIUS = 0.68;
  * Renders any graph-based BoardGraph in 3D using InstancedMesh for nodes
  * and oriented 3D spans for connections (walkways, bridges, ramps, portals).
  */
-export function BoardRenderer({ graph, quality }: BoardRendererProps) {
+export function BoardRenderer({
+  graph,
+  quality,
+  legalTargetIds,
+  nodeStates,
+  onNodeClick,
+}: BoardRendererProps) {
   const nodeMeshRef = useRef<THREE.InstancedMesh>(null);
   const edgeMeshRef = useRef<THREE.InstancedMesh>(null);
 
@@ -84,16 +94,29 @@ export function BoardRenderer({ graph, quality }: BoardRendererProps) {
     const color = new THREE.Color();
 
     graph.nodes.forEach((node, idx) => {
-      dummy.position.set(node.position.x, -0.14, node.position.z);
+      const stateInfo = nodeStates?.get(node.id);
+      const isCollapsed = stateInfo?.stability === 'COLLAPSED';
+      const isCracked = stateInfo?.stability === 'CRACKED';
+
+      dummy.position.set(node.position.x, isCollapsed ? -0.45 : -0.14, node.position.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, node.position.y, 1);
+      dummy.scale.set(
+        isCollapsed ? 0.35 : 1,
+        isCollapsed ? 0.06 : node.position.y,
+        isCollapsed ? 0.35 : 1
+      );
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
 
-      color.set(SPACE_COLORS[node.spaceType]);
-      if (node.id === selectedHexKey) {
+      color.set(isCollapsed ? '#090d16' : SPACE_COLORS[node.spaceType]);
+      if (isCracked) {
+        color.lerp(new THREE.Color('#ef4444'), 0.45);
+      }
+      if (legalTargetIds?.has(node.id)) {
+        color.lerp(new THREE.Color('#10b981'), 0.55);
+      } else if (node.id === selectedHexKey) {
         color.lerp(new THREE.Color('#38bdf8'), 0.5);
-      } else if (neighborIds.has(node.id)) {
+      } else if (!legalTargetIds && neighborIds.has(node.id)) {
         color.lerp(new THREE.Color('#34d399'), 0.45);
       } else if (node.id === hoveredHexKey) {
         color.lerp(new THREE.Color('#f8fafc'), 0.25);
@@ -104,7 +127,7 @@ export function BoardRenderer({ graph, quality }: BoardRendererProps) {
     mesh.count = graph.nodes.length;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [graph.nodes, selectedHexKey, hoveredHexKey, neighborIds]);
+  }, [graph.nodes, selectedHexKey, hoveredHexKey, neighborIds, legalTargetIds, nodeStates]);
 
   // Update connection bridge/ramp/portal instances
   useEffect(() => {
@@ -155,6 +178,11 @@ export function BoardRenderer({ graph, quality }: BoardRendererProps) {
   const selectedNode = selectedHexKey ? nodeMap.get(selectedHexKey) ?? null : null;
   const hoveredNode = hoveredHexKey ? nodeMap.get(hoveredHexKey) ?? null : null;
 
+  const aetherCoreNodes = useMemo(() => {
+    if (!nodeStates) return [];
+    return graph.nodes.filter((n) => nodeStates.get(n.id)?.hasAetherCore);
+  }, [graph.nodes, nodeStates]);
+
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     if (e.instanceId === undefined) return;
@@ -168,7 +196,10 @@ export function BoardRenderer({ graph, quality }: BoardRendererProps) {
     e.stopPropagation();
     if (e.instanceId === undefined) return;
     const node = graph.nodes[e.instanceId];
-    if (node) selectHex(node.id);
+    if (node) {
+      selectHex(node.id);
+      if (onNodeClick) onNodeClick(node.id);
+    }
   };
 
   return (
@@ -194,6 +225,14 @@ export function BoardRenderer({ graph, quality }: BoardRendererProps) {
       >
         <meshStandardMaterial roughness={0.55} metalness={0.35} />
       </instancedMesh>
+
+      {/* Aether Cores on Board */}
+      {aetherCoreNodes.map((n) => (
+        <mesh key={`core_${n.id}`} position={[n.position.x, n.position.y + 0.12, n.position.z]}>
+          <octahedronGeometry args={[0.16, 0]} />
+          <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.8} />
+        </mesh>
+      ))}
 
       {/* Selected Node Ring */}
       {selectedNode && (

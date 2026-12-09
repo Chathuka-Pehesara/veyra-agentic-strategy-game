@@ -3,7 +3,7 @@ import type { BoardConfiguration } from '@/board/BoardTypes';
 import type { CharacterAnimationName, CharacterId } from '@/characters/CharacterAppearance';
 
 export type GraphicsQuality = 'low' | 'standard';
-export type SceneViewMode = 'board' | 'character_preview';
+export type SceneViewMode = 'play' | 'board' | 'character_preview';
 
 interface SceneState {
   selectedHexKey: string | null;
@@ -45,7 +45,7 @@ export const useSceneStore = create<SceneState>((set) => ({
     playerCount: 2,
   },
   previewAnimation: 'idle',
-  viewMode: 'board',
+  viewMode: 'play',
   previewCharacterId: 'SOVEREIGN',
 
   selectHex: (key) => set({ selectedHexKey: key }),
