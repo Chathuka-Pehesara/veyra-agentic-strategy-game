@@ -52,7 +52,7 @@ function buildInitialMatch(boardConfig: BoardConfiguration): GameState {
 
 const DEFAULT_CONFIG: BoardConfiguration = {
   seed: 'VEYRA-01',
-  topology: 'BRANCHING_ROUTES',
+  topology: 'SQUARE_100',
   biome: 'STANDARD',
   playerCount: 2,
 };

@@ -4,8 +4,20 @@ import type { CharacterAnimationName, CharacterId } from '@/characters/Character
 
 export type GraphicsQuality = 'low' | 'standard';
 export type SceneViewMode = 'play' | 'board' | 'character_preview';
+export type ScreenMode = 'menu' | 'in_game';
+export type MenuGameModeCard = 'classic' | 'dynamic' | 'ai_challenge';
+export type MenuModalKind =
+  | null
+  | 'options'
+  | 'multiplayer'
+  | 'ai'
+  | 'achievements'
+  | 'leaderboard';
 
 interface SceneState {
+  screenMode: ScreenMode;
+  selectedGameMode: MenuGameModeCard;
+  activeMenuModal: MenuModalKind;
   selectedHexKey: string | null;
   hoveredHexKey: string | null;
   selectedUnitId: string | null;
@@ -17,6 +29,9 @@ interface SceneState {
   viewMode: SceneViewMode;
   previewCharacterId: CharacterId;
 
+  setScreenMode: (mode: ScreenMode) => void;
+  setSelectedGameMode: (mode: MenuGameModeCard) => void;
+  setActiveMenuModal: (modal: MenuModalKind) => void;
   selectHex: (key: string | null) => void;
   setHoveredHex: (key: string | null) => void;
   selectUnit: (id: string | null) => void;
@@ -32,6 +47,9 @@ interface SceneState {
 }
 
 export const useSceneStore = create<SceneState>((set) => ({
+  screenMode: 'menu',
+  selectedGameMode: 'classic',
+  activeMenuModal: null,
   selectedHexKey: null,
   hoveredHexKey: null,
   selectedUnitId: null,
@@ -40,7 +58,7 @@ export const useSceneStore = create<SceneState>((set) => ({
   cameraResetTick: 0,
   boardConfig: {
     seed: 'VEYRA-01',
-    topology: 'BRANCHING_ROUTES',
+    topology: 'SQUARE_100',
     biome: 'STANDARD',
     playerCount: 2,
   },
@@ -48,6 +66,9 @@ export const useSceneStore = create<SceneState>((set) => ({
   viewMode: 'play',
   previewCharacterId: 'SOVEREIGN',
 
+  setScreenMode: (screenMode) => set({ screenMode, activeMenuModal: null }),
+  setSelectedGameMode: (selectedGameMode) => set({ selectedGameMode }),
+  setActiveMenuModal: (activeMenuModal) => set({ activeMenuModal }),
   selectHex: (key) => set({ selectedHexKey: key }),
   setHoveredHex: (key) => set({ hoveredHexKey: key }),
   selectUnit: (id) => set({ selectedUnitId: id }),

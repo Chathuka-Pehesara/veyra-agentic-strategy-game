@@ -3,39 +3,55 @@
 import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import type { UnitArchetype } from '@veyra/engine';
+import type { TroopTypeId } from '@veyra/engine';
 import { BoardGenerator } from '@/board/BoardGenerator';
 import { BoardRenderer } from '@/board/BoardRenderer';
 import { CHARACTER_IDS, type CharacterId } from '@/characters/CharacterAppearance';
 import { CharacterController } from '@/characters/CharacterController';
-import { useMatchStore } from '@/store/useMatchStore';
-import { useSceneStore, type SceneViewMode } from '@/store/useSceneStore';
+import { useArmyStore } from '@/store/useArmyStore';
+import { useSceneStore, type SceneViewMode, type ScreenMode } from '@/store/useSceneStore';
 import { TabletopEnvironment } from './TabletopEnvironment';
 
-const BOARD_CAMERA_POS: [number, number, number] = [0, 12.6, 10.2];
+const MENU_CAMERA_POS: [number, number, number] = [7.6, 9.2, 11.2];
+const BOARD_CAMERA_POS: [number, number, number] = [0, 12.8, 10.6];
 const PREVIEW_CAMERA_POS: [number, number, number] = [0, 1.85, 3.2];
 
-const PLAYER_TEAM_TINTS: Record<string, string> = {
+const ARMY_TEAM_TINTS: Record<'p1' | 'p2', string> = {
   p1: '#1d4ed8',
   p2: '#b91c1c',
-  p3: '#059669',
-  p4: '#d97706',
 };
 
-function mapEngineArchetypeToVisual(arch: UnitArchetype): CharacterId {
-  if (arch === 'SOVEREIGN' || arch === 'BASTION' || arch === 'WEAVER' || arch === 'STRIDER') {
-    return arch;
+function mapTroopToVisualCharacter(troopId: TroopTypeId): CharacterId {
+  switch (troopId) {
+    case 'WARLORD':
+      return 'SOVEREIGN';
+    case 'PIKEMAN':
+    case 'PALADIN':
+      return 'BASTION';
+    case 'ARCHER':
+      return 'WEAVER';
+    case 'INFANTRY':
+    default:
+      return 'STRIDER';
   }
-  return arch === 'ARTILLERIST' ? 'STRIDER' : 'BASTION';
 }
 
-function CameraController({ viewMode }: { viewMode: SceneViewMode }) {
+function CameraController({
+  viewMode,
+  screenMode,
+}: {
+  viewMode: SceneViewMode;
+  screenMode: ScreenMode;
+}) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const cameraResetTick = useSceneStore((s) => s.cameraResetTick);
 
   useEffect(() => {
     if (!controlsRef.current) return;
-    if (viewMode === 'character_preview') {
+    if (screenMode === 'menu') {
+      controlsRef.current.object.position.set(...MENU_CAMERA_POS);
+      controlsRef.current.target.set(0, 0.3, 0);
+    } else if (viewMode === 'character_preview') {
       controlsRef.current.object.position.set(...PREVIEW_CAMERA_POS);
       controlsRef.current.target.set(0, 0.72, 0);
     } else {
@@ -43,7 +59,7 @@ function CameraController({ viewMode }: { viewMode: SceneViewMode }) {
       controlsRef.current.target.set(0, 0, 0);
     }
     controlsRef.current.update();
-  }, [viewMode, cameraResetTick]);
+  }, [screenMode, viewMode, cameraResetTick]);
 
   return (
     <OrbitControls
@@ -51,10 +67,12 @@ function CameraController({ viewMode }: { viewMode: SceneViewMode }) {
       makeDefault
       enableDamping
       dampingFactor={0.08}
+      autoRotate={screenMode === 'menu'}
+      autoRotateSpeed={0.42}
       minPolarAngle={0.25}
       maxPolarAngle={viewMode === 'character_preview' ? Math.PI / 1.9 : Math.PI / 2.5}
       minDistance={viewMode === 'character_preview' ? 2.0 : 6.5}
-      maxDistance={viewMode === 'character_preview' ? 6.0 : 25}
+      maxDistance={viewMode === 'character_preview' ? 6.0 : 26}
       panSpeed={0.8}
     />
   );
@@ -62,6 +80,7 @@ function CameraController({ viewMode }: { viewMode: SceneViewMode }) {
 
 export function TabletopCanvas() {
   const graphicsQuality = useSceneStore((s) => s.graphicsQuality);
+  const screenMode = useSceneStore((s) => s.screenMode);
   const boardConfig = useSceneStore((s) => s.boardConfig);
   const viewMode = useSceneStore((s) => s.viewMode);
   const previewCharacterId = useSceneStore((s) => s.previewCharacterId);
@@ -73,59 +92,36 @@ export function TabletopCanvas() {
   const setHoveredUnit = useSceneStore((s) => s.setHoveredUnit);
   const clearSelection = useSceneStore((s) => s.clearSelection);
 
-  // Play mode state from @veyra/engine via useMatchStore
-  const gameState = useMatchStore((s) => s.gameState);
-  const matchSelectedUnitId = useMatchStore((s) => s.selectedUnitId);
-  const actionMode = useMatchStore((s) => s.actionMode);
-  const unitAnimations = useMatchStore((s) => s.unitAnimations);
-  const selectMatchUnit = useMatchStore((s) => s.selectUnit);
-  const performAction = useMatchStore((s) => s.performAction);
-  const getLegalTargetNodeIds = useMatchStore((s) => s.getLegalTargetNodeIds);
+  // 100-Square Army Battle & Formation state
+  const armyPhase = useArmyStore((s) => s.phase);
+  const armyState = useArmyStore((s) => s.armyState);
+  const armySelectedUnitId = useArmyStore((s) => s.selectedUnitId);
+  const armyActionMode = useArmyStore((s) => s.actionMode);
+  const unitAnimations = useArmyStore((s) => s.unitAnimations);
+  const selectArmyUnit = useArmyStore((s) => s.selectUnit);
+  const placeTroopOnHomeSquare = useArmyStore((s) => s.placeTroopOnHomeSquare);
+  const moveSelectedUnit = useArmyStore((s) => s.moveSelectedUnit);
+  const attackWithSelectedUnit = useArmyStore((s) => s.attackWithSelectedUnit);
+  const getHighlightedSquares = useArmyStore((s) => s.getHighlightedSquares);
 
   const labGraph = useMemo(() => BoardGenerator.generate(boardConfig), [boardConfig]);
 
-  const legalTargetIds = useMemo(() => {
-    if (viewMode !== 'play') return undefined;
-    return getLegalTargetNodeIds();
-  }, [viewMode, gameState, matchSelectedUnitId, actionMode, getLegalTargetNodeIds]);
+  const highlights = useMemo(() => {
+    if (screenMode === 'menu' || viewMode !== 'play') return null;
+    return getHighlightedSquares();
+  }, [screenMode, viewMode, armyPhase, armyState, armySelectedUnitId, getHighlightedSquares]);
 
-  const playNodeStates = useMemo(() => {
-    const map = new Map<string, { stability: 'NORMAL' | 'CRACKED' | 'COLLAPSED'; hasAetherCore?: boolean }>();
-    for (const n of gameState.board.nodes) {
-      map.set(n.id, { stability: n.stability, hasAetherCore: n.hasAetherCore });
+  const handleArmyNodeClick = (nodeId: string) => {
+    if (screenMode === 'menu') return;
+    if (armyPhase === 'formation') {
+      placeTroopOnHomeSquare(nodeId);
+      return;
     }
-    return map;
-  }, [gameState.board.nodes]);
-
-  const handlePlayNodeClick = (nodeId: string) => {
-    const activePlayer = gameState.players[gameState.activePlayerIndex];
-    if (!activePlayer || !matchSelectedUnitId || gameState.status !== 'ACTIVE') return;
-
-    if (actionMode === 'MOVE') {
-      performAction({ type: 'MOVE', unitId: matchSelectedUnitId, targetNodeId: nodeId });
-    } else if (actionMode === 'ATTACK') {
-      performAction({ type: 'ATTACK', unitId: matchSelectedUnitId, targetNodeId: nodeId });
-    } else if (actionMode === 'SHIFT_UP') {
-      performAction({ type: 'SHIFT_TILE', unitId: matchSelectedUnitId, targetNodeId: nodeId, shiftDelta: 1 });
-    } else if (actionMode === 'SHIFT_DOWN') {
-      performAction({ type: 'SHIFT_TILE', unitId: matchSelectedUnitId, targetNodeId: nodeId, shiftDelta: -1 });
-    } else if (actionMode === 'ANCHOR_TILE') {
-      performAction({ type: 'ANCHOR_TILE', unitId: matchSelectedUnitId, targetNodeId: nodeId });
-    } else if (actionMode === 'ABILITY') {
-      const unit = gameState.units.find((u) => u.id === matchSelectedUnitId);
-      if (!unit) return;
-      if (unit.archetype === 'BASTION') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'SEISMIC_SLAM', targetNodeId: nodeId });
-      } else if (unit.archetype === 'WEAVER') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'SIPHON_PULSE', targetNodeId: nodeId });
-      } else if (unit.archetype === 'STRIDER') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'PHASE_STEP', targetNodeId: nodeId });
-      } else if (unit.archetype === 'ARTILLERIST') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'ARC_MORTAR', targetNodeId: nodeId });
-      } else if (unit.archetype === 'WARDEN') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'AEGIS_LINK', targetNodeId: nodeId });
-      } else if (unit.archetype === 'SOVEREIGN') {
-        performAction({ type: 'ABILITY', unitId: unit.id, abilityId: 'TECTONIC_DECREE', targetNodeId: nodeId, shiftDelta: 1 });
+    if (armySelectedUnitId) {
+      if (armyActionMode === 'ATTACK') {
+        attackWithSelectedUnit(nodeId);
+      } else {
+        moveSelectedUnit(nodeId);
       }
     }
   };
@@ -133,30 +129,31 @@ export function TabletopCanvas() {
   const boardLabUnits = useMemo(() => {
     const startNodes = labGraph.nodes.filter((n) => n.isStartNode);
     return CHARACTER_IDS.map((charId: CharacterId, idx: number) => {
-      const node = startNodes[idx % startNodes.length] ?? labGraph.nodes[idx % labGraph.nodes.length];
+      const node =
+        startNodes[idx % startNodes.length] ?? labGraph.nodes[idx % labGraph.nodes.length];
       return { id: `unit_${charId.toLowerCase()}`, characterId: charId, node };
     });
   }, [labGraph]);
 
+  const effectiveViewMode: SceneViewMode = screenMode === 'menu' ? 'play' : viewMode;
+
   return (
-    <div className="h-screen w-screen bg-[#05070c]">
+    <div className="veyra-sky-bg h-screen w-screen">
       <Canvas
         shadows={graphicsQuality === 'standard'}
         dpr={graphicsQuality === 'low' ? 1 : [1, 1.5]}
-        camera={{ position: BOARD_CAMERA_POS, fov: 42, near: 0.1, far: 100 }}
+        camera={{ position: MENU_CAMERA_POS, fov: 42, near: 0.1, far: 100 }}
         onPointerMissed={() => {
           clearSelection();
-          selectMatchUnit(null);
+          selectArmyUnit(null);
         }}
-        gl={{ antialias: graphicsQuality === 'standard', powerPreference: 'default' }}
+        gl={{ alpha: true, antialias: graphicsQuality === 'standard', powerPreference: 'default' }}
       >
-        <color attach="background" args={['#05070c']} />
-        <fog attach="fog" args={['#05070c', 20, 40]} />
-
-        <hemisphereLight args={['#bae6fd', '#0f172a', 0.9]} />
+        <hemisphereLight args={['#e0f2fe', '#1e293b', 1.25]} />
         <directionalLight
-          position={[7, 13, 6]}
-          intensity={1.55}
+          position={[8, 14, 7]}
+          color="#fef3c7"
+          intensity={1.95}
           castShadow={graphicsQuality === 'standard'}
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
@@ -167,63 +164,74 @@ export function TabletopCanvas() {
           shadow-camera-top={11}
           shadow-camera-bottom={-11}
         />
+        <directionalLight position={[-9, 8, -9]} color="#60a5fa" intensity={0.65} />
 
-        {viewMode === 'play' && (
+        {effectiveViewMode === 'play' && (
           <>
-            <group scale={1.12}>
-              <TabletopEnvironment quality={graphicsQuality} />
-            </group>
+            <TabletopEnvironment quality={graphicsQuality} />
             <BoardRenderer
-              graph={gameState.board}
+              graph={armyState.board}
               quality={graphicsQuality}
-              legalTargetIds={legalTargetIds}
-              nodeStates={playNodeStates}
-              onNodeClick={handlePlayNodeClick}
+              legalTargetIds={
+                highlights
+                  ? armyPhase === 'formation'
+                    ? highlights.homeZone
+                    : highlights.moves
+                  : undefined
+              }
+              visionTargetIds={highlights?.vision}
+              attackTargetIds={highlights?.attacks}
+              onNodeClick={handleArmyNodeClick}
             />
-            {gameState.units
+            {armyState.units
               .filter((u) => u.alive)
               .map((unit) => {
-                const node = gameState.board.nodes.find((n) => n.id === unit.nodeId);
+                const node = armyState.board.nodes.find((n) => n.id === unit.nodeId);
                 if (!node) return null;
-                const isSelected = matchSelectedUnitId === unit.id;
+                const isSelected = screenMode === 'in_game' && armySelectedUnitId === unit.id;
                 const anim = unitAnimations[unit.id] ?? 'idle';
                 return (
                   <CharacterController
                     key={unit.id}
-                    characterId={mapEngineArchetypeToVisual(unit.archetype)}
+                    characterId={mapTroopToVisualCharacter(unit.troopId)}
                     targetX={node.position.x}
                     targetY={node.position.y - 0.14}
                     targetZ={node.position.z}
                     animation={anim}
                     isSelected={isSelected}
-                    isHovered={hoveredUnitId === unit.id}
-                    teamTint={PLAYER_TEAM_TINTS[unit.ownerId]}
+                    isHovered={screenMode === 'in_game' && hoveredUnitId === unit.id}
+                    teamTint={ARMY_TEAM_TINTS[unit.ownerId]}
+                    facingY={unit.ownerId === 'p1' ? Math.PI : 0}
                     castShadow={graphicsQuality === 'standard'}
                     onSelect={() => {
-                      const activePlayer = gameState.players[gameState.activePlayerIndex];
+                      if (screenMode === 'menu') return;
+                      if (armyPhase === 'formation') {
+                        placeTroopOnHomeSquare(node.id);
+                        return;
+                      }
                       if (
-                        matchSelectedUnitId &&
-                        (actionMode === 'ATTACK' || actionMode === 'ABILITY') &&
-                        unit.ownerId !== activePlayer?.id
+                        armySelectedUnitId &&
+                        armyActionMode === 'ATTACK' &&
+                        unit.ownerId !== armyState.activePlayerId
                       ) {
-                        handlePlayNodeClick(node.id);
+                        attackWithSelectedUnit(node.id);
                       } else {
-                        selectMatchUnit(unit.id);
+                        selectArmyUnit(unit.id);
                         selectHex(node.id);
                       }
                     }}
-                    onHoverChange={(h) => setHoveredUnit(h ? unit.id : null)}
+                    onHoverChange={(h) => {
+                      if (screenMode === 'in_game') setHoveredUnit(h ? unit.id : null);
+                    }}
                   />
                 );
               })}
           </>
         )}
 
-        {viewMode === 'board' && (
+        {effectiveViewMode === 'board' && (
           <>
-            <group scale={1.12}>
-              <TabletopEnvironment quality={graphicsQuality} />
-            </group>
+            <TabletopEnvironment quality={graphicsQuality} />
             <BoardRenderer graph={labGraph} quality={graphicsQuality} />
             {boardLabUnits.map(({ id, characterId, node }) => {
               if (!node) return null;
@@ -251,7 +259,7 @@ export function TabletopCanvas() {
           </>
         )}
 
-        {viewMode === 'character_preview' && (
+        {effectiveViewMode === 'character_preview' && (
           <group>
             <mesh position={[0, -0.06, 0]} receiveShadow={graphicsQuality === 'standard'}>
               <cylinderGeometry args={[1.15, 1.35, 0.12, 8]} />
@@ -274,7 +282,7 @@ export function TabletopCanvas() {
           </group>
         )}
 
-        <CameraController viewMode={viewMode} />
+        <CameraController viewMode={effectiveViewMode} screenMode={screenMode} />
       </Canvas>
     </div>
   );
