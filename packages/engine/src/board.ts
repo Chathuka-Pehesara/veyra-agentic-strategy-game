@@ -127,7 +127,69 @@ export function generateBoardGraph(config: BoardConfiguration): BoardGraph {
   );
   const b = new GraphBuilder();
 
-  if (config.topology === 'BRANCHING_ROUTES') {
+  if (config.topology === 'SQUARE_100') {
+    const size = 10;
+    const step = 0.86;
+    const offset = ((size - 1) * step) / 2;
+
+    const startCoords: Array<[number, number]> = [
+      [0, 0],
+      [9, 9],
+      [0, 9],
+      [9, 0],
+    ].slice(0, config.playerCount) as Array<[number, number]>;
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const id = `sq_${r}_${c}`;
+        const x = c * step - offset;
+        const z = r * step - offset;
+        const startIdx = startCoords.findIndex(([sr, sc]) => sr === r && sc === c);
+        const isStart = startIdx !== -1;
+        const isCenter = (r === 4 || r === 5) && (c === 4 || c === 5);
+
+        let spaceType: BoardSpaceType = 'BASALT';
+        let elevation: ElevationTier = 1;
+
+        if (isStart) {
+          spaceType = 'BASTION_START';
+          elevation = 2;
+        } else if (isCenter) {
+          spaceType = r === c ? 'SANCTUM_SPIRE' : 'FORGE_PAD';
+          elevation = r === c ? 3 : 2;
+        } else if ((r === 2 || r === 7) && (c === 2 || c === 7)) {
+          spaceType = 'AETHER_VEIN';
+          elevation = 2;
+        } else if ((r === 3 || r === 6) && (c === 4 || c === 5)) {
+          spaceType = 'FISSURE';
+          elevation = 1;
+        } else {
+          spaceType = pickSpaceType(rng, config.biome);
+          const distCenter = Math.max(Math.abs(r - 4.5), Math.abs(c - 4.5));
+          elevation = distCenter < 2.2 ? pickElevation(rng, config.biome, 2) : 1;
+        }
+
+        b.addNode(
+          id,
+          `Tile (${r + 1},${c + 1})`,
+          x,
+          z,
+          elevation,
+          spaceType,
+          'square_grid',
+          isStart,
+          isStart ? startIdx : undefined
+        );
+      }
+    }
+
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (r + 1 < size) b.connect(`sq_${r}_${c}`, `sq_${r + 1}_${c}`, 'ADJACENT', 1);
+        if (c + 1 < size) b.connect(`sq_${r}_${c}`, `sq_${r}_${c + 1}`, 'ADJACENT', 1);
+      }
+    }
+  } else if (config.topology === 'BRANCHING_ROUTES') {
     b.addNode('hub_0', 'Central Sanctum', 0, 0, 3, 'SANCTUM_SPIRE', 'center');
     for (let i = 0; i < config.playerCount; i++) {
       const angle = (i / config.playerCount) * Math.PI * 2;
