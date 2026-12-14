@@ -9,6 +9,7 @@ import type {
 import { BoardValidator } from './BoardValidator';
 
 const TOPOLOGIES: BoardTopology[] = [
+  'SQUARE_100',
   'BRANCHING_ROUTES',
   'CIRCULAR_ROUTES',
   'CONNECTED_ISLANDS',
@@ -63,7 +64,15 @@ describe('Adaptive Graph Board System', () => {
     });
 
     // Each topology yields a distinct node/edge/degree profile
-    expect(new Set(signatures).size).toBe(4);
+    expect(new Set(signatures).size).toBe(5);
+
+    const squareBoard = BoardGenerator.generate({
+      seed: 'SQ-100',
+      topology: 'SQUARE_100',
+      biome: 'STANDARD',
+      playerCount: 2,
+    });
+    expect(squareBoard.nodes).toHaveLength(100);
   });
 
   it('detects isolated unreachable nodes and broken connections', () => {

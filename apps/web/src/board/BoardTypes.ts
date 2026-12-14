@@ -1,4 +1,5 @@
 export type BoardTopology =
+  | 'SQUARE_100'
   | 'BRANCHING_ROUTES'
   | 'CIRCULAR_ROUTES'
   | 'CONNECTED_ISLANDS'
