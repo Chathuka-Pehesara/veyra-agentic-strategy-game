@@ -149,11 +149,11 @@ export function TabletopCanvas() {
         }}
         gl={{ alpha: true, antialias: graphicsQuality === 'standard', powerPreference: 'default' }}
       >
-        <hemisphereLight args={['#e0f2fe', '#1e293b', 1.25]} />
+        <hemisphereLight args={['#e0f2fe', '#365314', 1.55]} />
         <directionalLight
-          position={[8, 14, 7]}
-          color="#fef3c7"
-          intensity={1.95}
+          position={[9, 15, 7]}
+          color="#fffbeb"
+          intensity={2.35}
           castShadow={graphicsQuality === 'standard'}
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
@@ -164,7 +164,7 @@ export function TabletopCanvas() {
           shadow-camera-top={11}
           shadow-camera-bottom={-11}
         />
-        <directionalLight position={[-9, 8, -9]} color="#60a5fa" intensity={0.65} />
+        <directionalLight position={[-9, 8, -9]} color="#bae6fd" intensity={0.85} />
 
         {effectiveViewMode === 'play' && (
           <>
